@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Oracle</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0d0a1a;
+    color: #e2d5f5;
+    font-family: Georgia, 'Times New Roman', serif;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Starfield canvas */
+  #starfield {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* Floating mystical symbols */
+  .symbols-container {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .symbol {
+    position: absolute;
+    color: rgba(255, 255, 255, 0.08);
+    font-size: 20px;
+    animation: float 12s ease-in-out infinite;
+    text-shadow: 0 0 10px rgba(139, 92, 246, 0.3);
+  }
+
+  .symbol:nth-child(1) { top: 10%; left: 15%; animation-delay: 0s; font-size: 28px; }
+  .symbol:nth-child(2) { top: 25%; left: 85%; animation-delay: 2s; font-size: 20px; }
+  .symbol:nth-child(3) { top: 60%; left: 10%; animation-delay: 4s; font-size: 24px; }
+  .symbol:nth-child(4) { top: 70%; left: 80%; animation-delay: 1s; font-size: 22px; }
+  .symbol:nth-child(5) { top: 40%; left: 50%; animation-delay: 3s; font-size: 18px; }
+  .symbol:nth-child(6) { top: 85%; left: 30%; animation-delay: 5s; font-size: 26px; }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0) rotate(0deg); opacity: 0.2; }
+    50% { transform: translateY(-30px) rotate(15deg); opacity: 0.5; }
+  }
+
+  /* Background mandala */
+  .mandala-wrapper {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: 500px;
+    height: 500px;
+    transform: translate(-50%, -50%);
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .mandala {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: 1px solid rgba(212, 175, 55, 0.08);
+    animation: rotate 120s linear infinite;
+    position: relative;
+  }
+
+  .mandala::before, .mandala::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid rgba(212, 175, 55, 0.06);
+  }
+
+  .mandala::before {
+    top: 10%; left: 10%; right: 10%; bottom: 10%;
+    animation: rotate 90s linear infinite reverse;
+  }
+
+  .mandala::after {
+    top: 25%; left: 25%; right: 25%; bottom: 25%;
+    border-style: dashed;
+    animation: rotate 60s linear infinite;
+  }
+
+  @keyframes rotate {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  /* Main app layout */
+  .app-container {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 20px;
+    padding-top: 40px;
+    overflow-y: auto;
+  }
+
+  .oracle-title {
+    font-size: 42px;
+    font-weight: normal;
+    color: #d4af37;
+    text-shadow: 0 0 20px rgba(212, 175, 55, 0.4), 0 0 40px rgba(139, 92, 246, 0.3);
+    margin-bottom: 8px;
+    animation: titleGlow 3s ease-in-out infinite;
+    letter-spacing: 6px;
+    text-align: center;
+  }
+
+  @keyframes titleGlow {
+    0%, 100% { text-shadow: 0 0 20px rgba(212, 175, 55, 0.4), 0 0 40px rgba(139, 92, 246, 0.3); }
+    50% { text-shadow: 0 0 30px rgba(212, 175, 55, 0.6), 0 0 60px rgba(236, 72, 153, 0.4), 0 0 80px rgba(139, 92, 246, 0.3); }
+  }
+
+  .subtitle {
+    font-size: 14px;
+    color: rgba(226, 213, 245, 0.6);
+    font-style: italic;
+    margin-bottom: 24px;
+    text-align: center;
+  }
+
+  .question-section {
+    width: 100%;
+    max-width: 320px;
+    margin-bottom: 24px;
+  }
+
+  #question-input {
+    width: 100%;
+    padding: 12px 16px;
+    background: rgba(26, 13, 46, 0.6);
+    border: 1px solid rgba(212, 175, 55, 0.3);
+    border-radius: 8px;
+    color: #e2d5f5;
+    font-family: Georgia, serif;
+    font-size: 14px;
+    outline: none;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  #question-input::placeholder {
+    color: rgba(226, 213, 245, 0.4);
+  }
+
+  #question-input:focus {
+    border-color: rgba(212, 175, 55, 0.6);
+    box-shadow: 0 0 10px rgba(212, 175, 55, 0.2);
+  }
+
+  /* Cards */
+  .cards-container {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 32px;
+    perspective: 1000px;
+    width: 100%;
+  }
+
+  .card-slot {
+    flex-shrink: 0;
+    transition: transform 0.3s ease;
+    transform: scale(var(--base-scale, 1));
+  }
+
+  .card-slot:hover {
+    transform: scale(calc(var(--base-scale, 1) + 0.05)) translateY(-4px);
+    filter: drop-shadow(0 0 15px rgba(139, 92, 246, 0.4));
+  }
+
+  .card {
+    width: 100px;
+    height: 160px;
+    position: relative;
+    cursor: pointer;
+    transition: box-shadow 0.3s ease;
+  }
+
+  .card.glowing {
+    animation: cardPulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes cardPulse {
+    0%, 100% { box-shadow: 0 0 10px rgba(139, 92, 246, 0.3); }
+    50% { box-shadow: 0 0 25px rgba(236, 72, 153, 0.5), 0 0 40px rgba(139, 92, 246, 0.3); }
+  }
+
+  .card-inner {
+    width: 100%;
+    height: 100%;
+    transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    transform-style: preserve-3d;
+    position: relative;
+  }
+
+  .card.flipped .card-inner {
+    transform: rotateY(180deg);
+  }
+
+  .card-front, .card-back {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .card-back {
+    background: linear-gradient(135deg, #1a0d2e 0%, #2d1b4e 100%);
+    border: 2px solid #d4af37;
+    box-shadow: 0 0 15px rgba(139, 92, 246, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .back-pattern {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    opacity: 0.3;
+  }
+
+  .back-line {
+    width: 60%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #d4af37, transparent);
+  }
+
+  .back-center {
+    font-size: 32px;
+    color: #d4af37;
+    text-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
+  }
+
+  .card-front {
+    transform: rotateY(180deg);
+    background: linear-gradient(135deg, rgba(26, 13, 46, 0.95) 0%, rgba(45, 27, 78, 0.95) 100%);
+    border: 2px solid #d4af37;
+    box-shadow: 0 0 20px rgba(139, 92, 246, 0.3), inset 0 0 20px rgba(212, 175, 55, 0.1);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 8px;
+  }
+
+  .ornament {
+    position: absolute;
+    color: #d4af37;
+    font-size: 14px;
+    text-shadow: 0 0 5px rgba(212, 175, 55, 0.5);
+  }
+
+  .ornament.tl { top: 4px; left: 6px; }
+  .ornament.tr { top: 4px; right: 6px; }
+  .ornament.bl { bottom: 4px; left: 6px; }
+  .ornament.br { bottom: 4px; right: 6px; }
+
+  .card-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #d4af37;
+    margin-top: 4px;
+  }
+
+  .card-emoji {
+    font-size: 48px;
+    line-height: 1;
+    text-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+    animation: emojiFloat 3s ease-in-out infinite;
+  }
+
+  @keyframes emojiFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-5px); }
+  }
+
+  .card-name {
+    font-size: 13px;
+    color: #e2d5f5;
+    text-align: center;
+    font-weight: bold;
+  }
+
+  .card-meaning {
+    font-size: 10px;
+    color: rgba(226, 213, 245, 0.7);
+    font-style: italic;
+    text-align: center;
+    line-height: 1.3;
+  }
+
+  /* Draw button */
+  .draw-button {
+    background: linear-gradient(135deg, rgba(26, 13, 46, 0.8) 0%, rgba(45, 27, 78, 0.8) 100%);
+    border: 2px solid #d4af37;
+    color: #d4af37;
+    padding: 14px 32px;
+    font-size: 16px;
+    font-family: Georgia, serif;
+    border-radius: 8px;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 0 15px rgba(212, 175, 55, 0.2);
+    transition: all 0.3s ease;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .draw-button:hover:not(:disabled) {
+    box-shadow: 0 0 25px rgba(212, 175, 55, 0.4), 0 0 40px rgba(139, 92, 246, 0.2);
+    transform: translateY(-2px);
+  }
+
+  .draw-button:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  .draw-button:disabled, .draw-button.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    filter: grayscale(0.5);
+  }
+
+  /* Prediction panel */
+  .prediction-panel {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(180deg, rgba(13, 10, 26, 0.95) 0%, rgba(26, 13, 46, 0.98) 100%);
+    border-top: 2px solid #d4af37;
+    box-shadow: 0 -10px 40px rgba(139, 92, 246, 0.3);
+    z-index: 100;
+    transform: translateY(100%);
+    transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    max-height: 70vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .prediction-panel.open {
+    transform: translateY(0);
+  }
+
+  .panel-handle {
+    width: 40px;
+    height: 4px;
+    background: rgba(212, 175, 55, 0.4);
+    border-radius: 2px;
+    margin: 12px auto;
+    flex-shrink: 0;
+  }
+
+  .panel-content {
+    padding: 0 20px 20px;
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  .panel-content h2 {
+    color: #d4af37;
+    text-align: center;
+    font-size: 24px;
+    margin-bottom: 16px;
+    text-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
+  }
+
+  .reading-cards {
+    display: flex;
+    justify-content: space-around;
+    margin-bottom: 20px;
+    gap: 8px;
+  }
+
+  .reading-card-item {
+    flex: 1;
+    text-align: center;
+    background: rgba(26, 13, 46, 0.6);
+    border: 1px solid rgba(212, 175, 55, 0.2);
+    border-radius: 8px;
+    padding: 10px 6px;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+
+  .reading-emoji {
+    font-size: 28px;
+    margin-bottom: 4px;
+  }
+
+  .reading-name {
+    font-size: 12px;
+    color: #e2d5f5;
+    font-weight: bold;
+    margin-bottom: 2px;
+  }
+
+  .reading-position {
+    font-size: 10px;
+    color: #d4af37;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+
+  .reading-meaning {
+    font-size: 10px;
+    color: rgba(226, 213, 245, 0.7);
+    font-style: italic;
+  }
+
+  .prediction-text {
+    font-size: 14px;
+    line-height: 1.6;
+    color: rgba(226, 213, 245, 0.9);
+    white-space: pre-wrap;
+    margin-bottom: 20px;
+    min-height: 60px;
+  }
+
+  /* Particles */
+  .particle {
+    position: fixed;
+    width: 4px;
+    height: 4px;
+    background: #d4af37;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 50;
+    box-shadow: 0 0 6px #d4af37;
+  }
+
+  /* Responsive */
+  @media (min-width: 400px) {
+    .card {
+      width: 120px;
+      height: 190px;
+    }
+    .card-emoji {
+      font-size: 56px;
+    }
+    .card-name {
+      font-size: 14px;
+    }
+    .cards-container {
+      gap: 16px;
+    }
+  }
+
+  @media (min-width: 600px) {
+    .card {
+      width: 140px;
+      height: 220px;
+    }
+    .card-emoji {
+      font-size: 64px;
+    }
+    .oracle-title {
+      font-size: 56px;
+    }
+  }
+</style>
+</head>
+<body>
+  <canvas id="starfield"></canvas>
+  
+  <div class="symbols-container">
+    <div class="symbol">☽</div>
+    <div class="symbol">✦</div>
+    <div class="symbol">◉</div>
+    <div class="symbol">⟡</div>
+    <div class="symbol">♦</div>
+    <div class="symbol">❋</div>
+  </div>
+  
+  <div class="mandala-wrapper">
+    <div class="mandala"></div>
+  </div>
+  
+  <div class="app-container">
+    <header>
+      <h1 class="oracle-title">✦ Oracle ✦</h1>
+      <p class="subtitle">The cards await your question</p>
+    </header>
+    
+    <div class="question-section">
+      <input type="text" id="question-input" placeholder="Speak your question into the void..." maxlength="120">
+    </div>
+    
+    <div class="cards-container" id="cards-container"></div>
+    
+    <button id="draw-btn" class="draw-button">Draw your fate</button>
+  </div>
+  
+  <div class="prediction-panel" id="prediction-panel">
+    <div class="panel-handle"></div>
+    <div class="panel-content">
+      <h2>Your Reading</h2>
+      <div class="reading-cards" id="reading-cards"></div>
+      <div class="prediction-text" id="prediction-text"></div>
+      <button id="redraw-btn" class="draw-button" disabled>Draw again tomorrow</button>
+    </div>
+  </div>
+  
+  <script>
+    (function() {
+      // Oracle deck
+      const deck = [
+        { emoji: '☀️', name: 'The Sun', meaning: 'Success and joy illuminate your path', prediction: 'brings warmth and clarity to all that you seek. Victory is near.' },
+        { emoji: '🌙', name: 'The Moon', meaning: 'Trust your intuition through uncertainty', prediction: 'casts silver shadows upon hidden truths. Listen to your dreams.' },
+        { emoji: '⭐', name: 'The Star', meaning: 'Hope and renewal guide your way', prediction: 'brings renewal. Even in darkness, its light reminds you of hope.' },
+        { emoji: '⚡', name: 'The Tower', meaning: 'Sudden change clears the old', prediction: 'strikes to rebuild. What crumbles makes space for new foundations.' },
+        { emoji: '🔮', name: 'The Magician', meaning: 'You have all the tools you need', prediction: 'channels the elements. Your will and skill shape reality.' },
+        { emoji: '💀', name: 'Death', meaning: 'Transformation brings rebirth', prediction: 'is not an end but a doorway. Embrace the transformation that awaits.' },
+        { emoji: '🌹', name: 'The Lovers', meaning: 'Union and choice define your path', prediction: 'speaks of harmony and sacred choice. Follow your heart.' },
+        { emoji: '🎡', name: 'The Wheel', meaning: 'Fortune turns in your favor', prediction: 'turns and fortune shifts. Cycles bring you to new heights.' },
+        { emoji: '🌍', name: 'The World', meaning: 'Completion and wholeness achieved', prediction: 'welcomes you. A chapter closes and fulfillment is within reach.' },
+        { emoji: '🗡️', name: 'The Sword', meaning: 'Truth cuts through illusion', prediction: 'gleams with truth. Cut through doubt to find clarity.' },
+        { emoji: '👁️', name: 'The Seer', meaning: 'Vision beyond the veil', prediction: 'grants sight beyond the surface. What was hidden shall be known.' }
+      ];
+
+      // State
+      let state = {
+        drawing: false,
+        revealed: 0,
+        cards: [],
+        userId: null,
+        tg: null,
+        currentPrediction: ''
+      };
+
+      // DOM refs
+      const els = {};
+
+      function init() {
+        els.canvas = document.getElementById('starfield');
+        els.container = document.getElementById('cards-container');
+        els.drawBtn = document.getElementById('draw-btn');
+        els.question = document.getElementById('question-input');
+        els.panel = document.getElementById('prediction-panel');
+        els.readingCards = document.getElementById('reading-cards');
+        els.predText = document.getElementById('prediction-text');
+        els.redrawBtn = document.getElementById('redraw-btn');
+
+        // Telegram WebApp init
+        if (window.Telegram && window.Telegram.WebApp) {
+          state.tg = window.Telegram.WebApp;
+          state.tg.ready();
+          state.tg.expand();
+          if (state.tg.initDataUnsafe && state.tg.initDataUnsafe.user) {
+            state.userId = String(state.tg.initDataUnsafe.user.id);
+          } else {
+            state.userId = 'test_user_' + Date.now();
+          }
+          try {
+            state.tg.setBackgroundColor('#0d0a1a');
+            state.tg.setHeaderColor('#0d0a1a');
+          } catch (e) {}
+        } else {
+          state.userId = 'anonymous_' + Date.now();
+        }
+
+        // Daily limit check
+        checkDailyLimit();
+
+        // Build cards
+        createCards();
+
+        // Background animations
+        initStarfield();
+
+        // Events
+        els.drawBtn.addEventListener('click', startReading);
+        els.redrawBtn.addEventListener('click', () => checkDailyLimit());
+      }
+
+      function checkDailyLimit() {
+        const key = 'oracle_lastDraw_' + state.userId;
+        const last = localStorage.getItem(key);
+        if (last) {
+          const lastDate = new Date(last);
+          const now = new Date();
+          if (lastDate.toDateString() === now.toDateString()) {
+            els.drawBtn.textContent = 'Return tomorrow';
+            els.drawBtn.disabled = true;
+            els.drawBtn.classList.add('disabled');
+            return false;
+          }
+        }
+        return true;
+      }
+
+      function markDrawn() {
+        const key = 'oracle_lastDraw_' + state.userId;
+        localStorage.setItem(key, new Date().toISOString());
+        checkDailyLimit();
+      }
+
+      function createCards() {
+        const positions = ['Past', 'Present', 'Future'];
+        const scales = [0.9, 1.0, 0.9];
+
+        for (let i = 0; i < 3; i++) {
+          const slot = document.createElement('div');
+          slot.className = 'card-slot';
+          slot.style.setProperty('--base-scale', scales[i]);
+
+          const card = document.createElement('div');
+          card.className = 'card';
+          card.id = 'card-' + i;
+
+          card.innerHTML = `
+            <div class="card-inner">
+              <div class="card-back">
+                <div class="ornament tl">✦</div>
+                <div class="ornament tr">❋</div>
+                <div class="ornament bl">❋</div>
+                <div class="ornament br">✦</div>
+                <div class="back-pattern">
+                  <div class="back-line"></div>
+                  <div class="back-center">◈</div>
+                  <div class="back-line"></div>
+                </div>
+              </div>
+              <div class="card-front">
+                <div class="ornament tl">✦</div>
+                <div class="ornament tr">❋</div>
+                <div class="ornament bl">❋</div>
+                <div class="ornament br">✦</div>
+                <div class="card-label">${positions[i]}</div>
+                <div class="card-emoji" id="emoji-${i}">?</div>
+                <div class="card-name" id="name-${i}">?</div>
+                <div class="card-meaning" id="meaning-${i}">?</div>
+              </div>
+            </div>
+          `;
+
+          slot.appendChild(card);
+          els.container.appendChild(slot);
+
+          card.addEventListener('click', () => revealCard(i));
+        }
+      }
+
+      async function startReading() {
+        if (state.drawing) return;
+        if (!checkDailyLimit()) return;
+
+        state.drawing = true;
+        const question = els.question.value.trim() || 'What do the cards hold for me?';
+
+        els.drawBtn.textContent = 'Consulting the spirits...';
+        els.drawBtn.disabled = true;
+
+        // Dramatic glow on all cards before reveal
+        document.querySelectorAll('.card').forEach(c => c.classList.add('glowing'));
+
+        try {
+          const result = await fetchReading(state.userId, question);
+          state.cards = result.cards;
+          state.currentPrediction = result.prediction;
+
+          // Update card faces
+          for (let i = 0; i < 3; i++) {
+            const card = state.cards[i];
+            document.getElementById('emoji-' + i).textContent = card.emoji;
+            document.getElementById('name-' + i).textContent = card.name;
+            document.getElementById('meaning-' + i).textContent = card.meaning;
+          }
+
+          document.querySelectorAll('.card').forEach(c => c.classList.remove('glowing'));
+          els.drawBtn.style.display = 'none';
+          state.drawing = false;
+
+        } catch (err) {
+          console.error(err);
+          els.drawBtn.textContent = 'The spirits are silent...';
+          document.querySelectorAll('.card').forEach(c => c.classList.remove('glowing'));
+          state.drawing = false;
+          setTimeout(() => {
+            els.drawBtn.textContent = 'Draw your fate';
+            if (checkDailyLimit()) {
+              els.drawBtn.disabled = false;
+            }
+          }, 2000);
+        }
+      }
+
+      function revealCard(index) {
+        if (state.drawing) return;
+        if (!state.cards.length) return;
+        const card = document.getElementById('card-' + index);
+        if (card.classList.contains('flipped')) return;
+
+        card.classList.add('flipped');
+
+        // Haptic feedback
+        if (state.tg && state.tg.HapticFeedback) {
+          state.tg.HapticFeedback.impactOccurred('light');
+        }
+
+        // Particle burst
+        const rect = card.getBoundingClientRect();
+        createBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
+
+        state.revealed++;
+        if (state.revealed === 3) {
+          setTimeout(showPrediction, 900);
+        }
+      }
+
+      function showPrediction() {
+        // Build reading summary
+        els.readingCards.innerHTML = '';
+        const positions = ['Past', 'Present', 'Future'];
+        state.cards.forEach((card, i) => {
+          const div = document.createElement('div');
+          div.className = 'reading-card-item';
+          div.innerHTML = `
+            <div class="reading-emoji">${card.emoji}</div>
+            <div class="reading-name">${card.name}</div>
+            <div class="reading-position">${positions[i]}</div>
+            <div class="reading-meaning">${card.meaning}</div>
+          `;
+          els.readingCards.appendChild(div);
+        });
+
+        // Slide up panel
+        els.panel.classList.add('open');
+
+        // Typewriter effect
+        typewriter(els.predText, state.currentPrediction, 22);
+
+        // Disable future draws today
+        markDrawn();
+        els.redrawBtn.disabled = true;
+        els.redrawBtn.classList.add('disabled');
+      }
+
+      function typewriter(element, text, speed) {
+        element.textContent = '';
+        let i = 0;
+        function type() {
+          if (i < text.length) {
+            element.textContent += text.charAt(i);
+            i++;
+            setTimeout(type, speed);
+          }
+        }
+        type();
+      }
+
+      function createBurst(x, y) {
+        const colors = ['#d4af37', '#8b5cf6', '#ec4899', '#3b82f6', '#ffd700'];
+        const count = 24;
+        for (let i = 0; i < count; i++) {
+          const p = document.createElement('div');
+          p.className = 'particle';
+          p.style.left = x + 'px';
+          p.style.top = y + 'px';
+          const color = colors[Math.floor(Math.random() * colors.length)];
+          p.style.background = color;
+          p.style.boxShadow = '0 0 6px ' + color;
+          const size = 2 + Math.random() * 4;
+          p.style.width = size + 'px';
+          p.style.height = size + 'px';
+          document.body.appendChild(p);
+
+          // Force reflow
+          p.offsetHeight;
+
+          const angle = (Math.PI * 2 * i) / count;
+          const velocity = 40 + Math.random() * 60;
+          p.style.transition = 'all 0.8s ease-out';
+          p.style.transform = 'translate(' + (Math.cos(angle) * velocity) + 'px, ' + (Math.sin(angle) * velocity) + 'px) scale(0)';
+          p.style.opacity = '0';
+
+          setTimeout(() => p.remove(), 800);
+        }
+      }
+
+      async function fetchReading(user_id, question) {
+        // REAL API — uncomment and configure:
+        // const response = await fetch('/reading', {
+        //   method: 'POST',
+        //   headers: { 'Content-Type': 'application/json' },
+        //   body: JSON.stringify({ user_id, question })
+        // });
+        // return await response.json();
+
+        // Mock implementation for demonstration
+        await new Promise(r => setTimeout(r, 1500));
+
+        const shuffled = [...deck].sort(() => Math.random() - 0.5);
+        const cards = shuffled.slice(0, 3).map((card, i) => ({
+          ...card,
+          position: ['Past', 'Present', 'Future'][i]
+        }));
+
+        const fullPrediction = 'The veil of fate parts to reveal your destiny. ' +
+          'In the ' + cards[0].position + ', ' + cards[0].name + ' ' + cards[0].prediction + ' ' +
+          'In the ' + cards[1].position + ', ' + cards[1].name + ' ' + cards[1].prediction + ' ' +
+          'And in the ' + cards[2].position + ', ' + cards[2].name + ' ' + cards[2].prediction + ' ' +
+          'The threads align to weave your path forward.';
+
+        return { cards, prediction: fullPrediction };
+      }
+
+      function initStarfield() {
+        const canvas = els.canvas;
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        const stars = [];
+        const colors = ['#ffffff', '#ffffff', '#8b5cf6', '#ec4899', '#3b82f6', '#d4af37'];
+
+        function resize() {
+          width = canvas.width = window.innerWidth;
+          height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        for (let i = 0; i < 120; i++) {
+          stars.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            radius: Math.random() * 1.5,
+            speed: 0.2 + Math.random() * 0.4,
+            opacity: 0.3 + Math.random() * 0.7,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            twinkleOffset: Math.random() * Math.PI * 2
+          });
+        }
+
+        let time = 0;
+        function animate() {
+          ctx.clearRect(0, 0, width, height);
+          time += 0.016;
+
+          stars.forEach(star => {
+            star.y += star.speed;
+            if (star.y > height) {
+              star.y = 0;
+              star.x = Math.random() * width;
+            }
+
+            const twinkle = 0.5 + 0.5 * Math.sin(time * 2 + star.twinkleOffset);
+            const alpha = star.opacity * twinkle;
+
+            ctx.beginPath();
+            ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+            ctx.fillStyle = star.color;
+            ctx.globalAlpha = alpha;
+            ctx.fill();
+            ctx.globalAlpha = 1;
+
+            if (star.radius > 1 && star.color !== '#ffffff') {
+              ctx.beginPath();
+              ctx.arc(star.x, star.y, star.radius * 3, 0, Math.PI * 2);
+              ctx.fillStyle = star.color;
+              ctx.globalAlpha = alpha * 0.15;
+              ctx.fill();
+              ctx.globalAlpha = 1;
+            }
+          });
+
+          requestAnimationFrame(animate);
+        }
+        animate();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
